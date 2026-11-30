@@ -1,0 +1,4 @@
+* text=auto eol=lf
+*.sh text eol=lf
+witnesses/* -text
+orbit_seeds/* -text

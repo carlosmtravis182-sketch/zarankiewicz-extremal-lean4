@@ -1,0 +1,37 @@
+name = "zarankiewicz_frontier"
+version = "0.1.0"
+defaultTargets = ["ZarankiewiczFrontier"]
+
+[[lean_lib]]
+name = "ZarankiewiczCore"
+srcDir = "lean"
+
+[[lean_lib]]
+name = "ZarankiewiczUpper"
+srcDir = "lean"
+
+[[lean_lib]]
+name = "ZarankiewiczZ23Exact"
+srcDir = "lean"
+
+[[lean_lib]]
+name = "ZarankiewiczZ23Cert"
+srcDir = "lean"
+
+[[lean_lib]]
+name = "Z23Certs"
+srcDir = "lean"
+globs = ["Z23Certs.+"]
+
+[[lean_lib]]
+name = "ZarankiewiczUpperCerts"
+srcDir = "lean"
+
+[[lean_lib]]
+name = "Witnesses"
+srcDir = "lean"
+globs = ["Witnesses.+"]
+
+[[lean_lib]]
+name = "ZarankiewiczFrontier"
+srcDir = "lean"

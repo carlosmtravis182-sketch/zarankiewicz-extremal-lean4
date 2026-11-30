@@ -1,0 +1,52 @@
+name: Verify Zarankiewicz Proofs (Lean 4.36.0 + C++ + Python)
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Lean 4 (elan)
+        run: |
+          curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> $GITHUB_PATH
+
+      - name: Check Lean version
+        run: lean --version
+
+      - name: Build and kernel-verify all 34 Lean 4 modules with Lake
+        run: lake build -j 2
+
+      - name: Replay all compiled proofs with independent leanchecker
+        run: lake env leanchecker ZarankiewiczFrontier
+
+      - name: Audit #print axioms (no sorryAx, no native_decide / Lean.ofReduceBool)
+        run: |
+          OUT=$(lake env lean lean/ZarankiewiczFrontier.lean)
+          echo "$OUT"
+          if echo "$OUT" | grep -qE "sorryAx|Lean\.ofReduceBool|Lean\.trustCompiler"; then
+            echo "ERROR: Forbidden axiom detected!"
+            exit 1
+          fi
+
+      - name: Pillar 1 & 2 — Independent C++ 6-loop brute-force & Python dual witness verification
+        run: |
+          g++ -std=c++20 -O3 -Wall -Wextra -Werror src/verify_bruteforce.cpp -o verify_bruteforce
+          sha256sum -c witnesses/SHA256SUMS.txt
+          python3 -c '
+          import json, os, subprocess
+          data = json.load(open("frontier_results.json"))
+          for v in sorted(data.values(), key=lambda x: (x["m"], x["n"])):
+              rel = os.path.join("witnesses", os.path.basename(v["witness"]))
+              m, n, k = str(v["m"]), str(v["n"]), str(v["new_lb"])
+              subprocess.run(["./verify_bruteforce", rel, m, n, k], check=True)
+              subprocess.run(["python3", "scripts/verify_witness.py", rel, m, n, k], check=True)
+          print("ALL 22 WITNESSES VERIFIED BY C++ AND PYTHON.")
+          '

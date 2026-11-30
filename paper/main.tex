@@ -1,0 +1,369 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{graphicx}
+\usepackage{longtable}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{microtype}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue!60!black,
+  citecolor=green!50!black,
+  urlcolor=blue!60!black,
+  pdftitle={Self-Contained Lean 4 Kernel-Certified Upper and Lower Bounds for Zarankiewicz Numbers z(m, n; 3, 3)},
+  pdfauthor={Carlos David Montilva Guillen}
+}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\Znum}[4]{z(#1,#2;#3,#4)}
+\newcommand{\code}[1]{\texttt{#1}}
+
+\title{\textbf{Self-Contained Lean 4 Kernel-Certified Upper and Lower Bounds for Zarankiewicz Numbers $\Znum{m}{n}{3}{3}$}}
+
+\author{
+  Carlos David Montilva Guillen\thanks{Developed in collaboration with AI research assistant Gemini~4~Neon (see Acknowledgments and AI Disclosure). Per arXiv and journal authorship guidelines, the human author assumes full scientific and verification responsibility for all results.} \\
+  \small Sideral Audio \\
+  \small ORCID: \href{https://orcid.org/0009-0005-1917-1306}{\texttt{0009-0005-1917-1306}} \quad GitHub: \href{https://github.com/carlosmtravis182-sketch}{\texttt{carlosmtravis182-sketch}}
+}
+
+\date{November 30, 2026}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+We present a self-contained, zero-Mathlib formalization in pure Lean~4.36.0 of upper and lower bounds for the Zarankiewicz problem $\Znum{m}{n}{3}{3}$ across the $22$-cell frontier $12 \le m \le 16$, $17 \le n \le 23$.
+On the upper-bound side, we formalize a three-level extremal hierarchy ($K_{2,2} \to K_{2,3} \to K_{3,3}$) culminating in a two-sided Culik--Guy--Roman split-filtered Roman inequality, supported by eight newly formalized exact bounds for $\Znum{a}{b}{2}{3}$: two pure human-combinatorial proofs ($\Znum{12}{12}{2}{3} \le 60$ and $\Znum{13}{12}{2}{3} \le 64$) and six pure-\code{rfl} kernel refutations certified by an arbitrary-width branch-and-bound soundness theorem ($\Znum{9}{12}{2}{3} \le 46$, $\Znum{12}{10}{2}{3} \le 53$, $\Znum{13}{10}{2}{3} \le 56$, $\Znum{15}{11}{2}{3} \le 68$, $\Znum{13}{13}{2}{3} \le 68$, and $\Znum{14}{13}{2}{3} \le 72$).
+Assembled into a minimal $436$-lemma derivation DAG inside Lean~4's trusted kernel, this engine establishes \textbf{six world-record upper bounds} as of November~30, 2026---namely $\Znum{14}{23}{3}{3} \le 151$, $\Znum{15}{21}{3}{3} \le 149$, $\Znum{15}{22}{3}{3} \le 155$, $\Znum{15}{23}{3}{3} \le 160$, $\Znum{16}{22}{3}{3} \le 163$, and $\Znum{16}{23}{3}{3} \le 168$---together with \textbf{fourteen self-contained kernel-verified upper bounds} that improve on the peer-reviewed linear programming Table~2 of Davies, Gill, and Horsley (2026) by $2$ to $7$ edges on every cell, including two self-contained kernel ties with search-dependent external bounds ($\Znum{14}{22}{3}{3} \le 146$ and $\Znum{16}{21}{3}{3} \le 157$).
+On the lower-bound side, we provide the first complete constructive Lean~4.36.0 formalization (relying strictly on \code{[propext, Quot.sound]}) of all $22$ frontier witnesses matching the published November~2026 lower bounds (claiming zero new numerical lower-bound records), alongside independent finite-group orbit constructions.
+Every theorem in the $34$-module Lake project compiles with zero \code{sorry}, zero \code{native\_decide}, and zero compiler warnings, and is audited by a triple-pillar verification protocol combining an independent C++20 six-loop brute-force checker, a Python dual bitmask verifier with SHA-256 manifests, and Lean~4's standalone \code{leanchecker}.
+
+\medskip
+\noindent\textbf{MSC 2020:} 05C35, 05C30, 68V20.\\
+\noindent\textbf{Keywords:} Zarankiewicz problem, extremal graph theory, $K_{3,3}$-free bipartite graphs, Lean~4, formal verification, combinatorics.
+\end{abstract}
+
+% ============================================================================
+\section{Introduction and State of the Art}
+\label{sec:intro}
+% ============================================================================
+
+For positive integers $m, n, s, t$, the \emph{Zarankiewicz number} $\Znum{m}{n}{s}{t}$ is the maximum number of $1$-entries in an $m \times n$ binary matrix containing no $s \times t$ all-ones submatrix; equivalently, it is the maximum number of edges in a $K_{s,t}$-free bipartite graph with bipartition sizes $m$ and $n$.
+Classical upper bounds originate with the double-counting inequality of K\H{o}v\'{a}ri, S\'{o}s, and Tur\'{a}n~\cite{KST1954}, the neighborhood-splitting arguments of \v{C}ul\'{i}k~\cite{Culik1956} and Guy~\cite{Guy1968}, and the convex-hull degree-sum method of Roman~\cite{Roman1975}.
+
+\begin{remark}[Notation convention]
+Throughout this paper we write $\Znum{m}{n}{s}{t}$ following modern extremal graph theory conventions~\cite{DGH2026}.
+In the accompanying Lean~4 source files (\code{lean/}) and documentation, the same quantity is denoted \code{Z(m, n, 3, 3)} (and \code{Z(a, b, 2, 3)} for $\Znum{a}{b}{2}{3}$), matching the classical four-argument notation of~\cite{Guy1968,Roman1975,Collins2016}.
+\end{remark}
+
+\subsection{The 2025--2026 Computational Frontier for $\Znum{m}{n}{3}{3}$}
+
+For $s = t = 3$, exact values of $\Znum{m}{n}{3}{3}$ were historically known only for small parameters, including the unique extremal determination $\Znum{12}{17}{3}{3} = 103$ by Collins, Riasanovsky, Wallace, and Radziszowski~\cite{Collins2016} and the computational survey of Tan~\cite{Tan2022}.
+In 2026, Davies, Gill, and Horsley~\cite{DGH2026} published a peer-reviewed linear programming strengthening of Roman's bound (Table~2 of~\cite{DGH2026}), while a rapid succession of computational studies tightened both sides of the $22$-cell frontier $12 \le m \le 16$, $17 \le n \le 23$:
+\begin{itemize}
+  \item \textbf{Mid-2026 baseline tables:} Bhan, Nobili, and Langer~\cite{BNL2026}, Afrasyab~\cite{Afrasyab2026}, Hou~\cite{Hou2026}, Saurabh~\cite{Saurabh2026}, and the \code{dfield/finite-zarankiewicz-closures} repository~\cite{dfield2026}.
+  \item \textbf{Lower-bound frontier (2025--October 2026):} Borsik~\cite{Borsik2025}, Norris~\cite{Norris2026} (September~27, 2026), Amaro~\cite{Amaro2026} (October~24--25, 2026), and Fedorenko~\cite{Fedorenko2026} (October~25, 2026) collectively established all $22$ currently best-known lower bounds on this grid.
+  \item \textbf{Exact closures through November~30, 2026:} Seven of the $22$ cells are now closed:
+    $\Znum{12}{17}{3}{3} = 103$~\cite{Collins2016},
+    $\Znum{13}{19}{3}{3} = 120$~\cite{Fedorenko2026},
+    $\Znum{13}{20}{3}{3} = 125$ and $\Znum{13}{21}{3}{3} = 131$~\cite{Amaro2026},
+    $\Znum{16}{17}{3}{3} = 132$ and $\Znum{16}{18}{3}{3} = 137$ (proved by Wei~\cite{Wei2026} on November~26, 2026 via isomorph-free C/\code{nauty} search and independently confirmed by Davies~\cite{Davies2026} on November~28 and Choi~\cite{Choi2026} on November~30), and
+    $\Znum{14}{19}{3}{3} = 128$ (proved by Choi~\cite{Choi2026} on November~30, 2026, which also propagates $\Znum{15}{19}{3}{3} \le 137$).
+\end{itemize}
+Most of these upper-bound improvements rely on unverified external SAT/ILP solvers or custom C/\code{nauty} exhaustive search programs.
+By contrast, every theorem reported in the present paper is checked directly by the trusted kernel of Lean~4.36.0~\cite{deMouraUllrich2021} with zero external dependencies (pure Lean~4 \code{Init}, no Mathlib) and zero unverified oracle calls (no \code{native\_decide}).
+
+\subsection{Main Results}
+
+\begin{theorem}[Self-Contained Kernel-Certified Upper Bounds]
+\label{thm:main-ub}
+Directly inside the trusted kernel of Lean~4.36.0 (axioms $\subseteq \{\code{propext}, \code{Classical.choice}, \code{Quot.sound}\}$, zero \code{sorry}, zero \code{native\_decide}), the following six world-record upper bounds (as of November~30, 2026) hold without any external solver hypotheses:
+\[
+\begin{aligned}
+  \Znum{14}{23}{3}{3} &\le 151, & \Znum{15}{21}{3}{3} &\le 149, & \Znum{15}{22}{3}{3} &\le 155, \\
+  \Znum{15}{23}{3}{3} &\le 160, & \Znum{16}{22}{3}{3} &\le 163, & \Znum{16}{23}{3}{3} &\le 168.
+\end{aligned}
+\]
+In addition, eight further self-contained kernel-verified upper bounds hold:
+\[
+\begin{aligned}
+  \Znum{13}{21}{3}{3} &\le 133, & \Znum{14}{20}{3}{3} &\le 136, & \Znum{14}{21}{3}{3} &\le 141, & \Znum{14}{22}{3}{3} &\le 146, \\
+  \Znum{15}{20}{3}{3} &\le 144, & \Znum{16}{19}{3}{3} &\le 146, & \Znum{16}{20}{3}{3} &\le 152, & \Znum{16}{21}{3}{3} &\le 157.
+\end{aligned}
+\]
+All $14$ upper bounds strictly improve on Table~2 of Davies--Gill--Horsley~\cite{DGH2026} by $2$ to $7$ edges (and tighten the mid-2026 BNL/\code{dfield} baseline by $36$ edges in total).
+In particular, $\Znum{14}{22}{3}{3} \le 146$ and $\Znum{16}{21}{3}{3} \le 157$ match the best external search-propagated bounds of Amaro~\cite{Amaro2026} and Wei~\cite{Wei2026}, respectively, using purely self-contained kernel proofs.
+\end{theorem}
+
+\begin{theorem}[Constructive Lower-Bound Formalization]
+\label{thm:main-lb}
+For every cell $(m, n)$ in the $22$-cell frontier $12 \le m \le 16$, $17 \le n \le 23$ listed in Table~\ref{tab:frontier}, there exists an explicit $K_{3,3}$-free $m \times n$ binary matrix realizing the stated lower bound $\mathrm{LB}(m, n)$, formally certified in Lean~4.36.0 strictly under the constructive axiom subset $\{\code{propext}, \code{Quot.sound}\}$.
+\end{theorem}
+
+\begin{remark}[Honest attribution on lower bounds]
+Theorem~\ref{thm:main-lb} claims \emph{zero new numerical lower-bound records} relative to the November~30, 2026 literature: all $22$ numerical lower bounds coincide with constructions published between 2025 and October~2026~\cite{Collins2016,Borsik2025,Afrasyab2026,Norris2026,Amaro2026,Fedorenko2026}.
+Our contribution on the lower-bound side is the first complete, self-contained constructive Lean~4.36.0 formalization of all $22$ frontier witnesses together with independent finite-group orbit constructions (Section~\ref{sec:lb}).
+\end{remark}
+
+\begin{table}[htbp]
+\centering
+\caption{Complete $22$-cell frontier for $\Znum{m}{n}{3}{3}$ ($12 \le m \le 16$, $17 \le n \le 23$) as of November~30, 2026. Columns ``Mid-2026 Base'' record the BNL/\code{dfield}/Afrasyab/Saurabh baseline in \code{frontier\_results.json}; ``Lean~4 LB'' and ``Lean~4 UB'' (bold when newly certified in \code{ZarankiewiczUpperCerts.lean}) are self-contained kernel proofs; ``Gap'' is $\mathrm{UB}_{\text{Lean}} - \mathrm{LB}_{\text{Lean}}$.}
+\label{tab:frontier}
+\small
+\setlength{\tabcolsep}{4pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}cccccccl@{}}
+\toprule
+$(m,n)$ & Base LB & Lean~4 LB & Base UB & Lean~4 UB & Gap & SHA-256 & Nov~30, 2026 SOTA Status \\
+\midrule
+$(12,17)$ & 102 & \textbf{103} & 104 & 104 & 1 & \code{cb6cb82d7ad9} & Closed $=103$~\cite{Collins2016} \\
+$(13,19)$ & 118 & \textbf{120} & 122 & 122 & 2 & \code{27039ea9a57b} & Closed $=120$~\cite{Fedorenko2026} \\
+$(13,20)$ & 120 & \textbf{125} & 128 & 128 & 3 & \code{e88edd8fe8ae} & Closed $=125$~\cite{Amaro2026} \\
+$(13,21)$ & 127 & \textbf{131} & 134 & \textbf{133} & 2 & \code{f660885879da} & Closed $=131$~\cite{Amaro2026}; Lean UB $133$ \\
+$(13,23)$ & 139 & \textbf{140} & 143 & 143 & 3 & \code{572c1cb031b9} & Open (LB matches Oct 2026) \\
+$(14,19)$ & 126 & \textbf{128} & 130 & 130 & 2 & \code{7b2c1105d32b} & Closed $=128$~\cite{Choi2026} \\
+$(14,20)$ & 128 & \textbf{131} & 137 & \textbf{136} & 5 & \code{81c6b0c4ec3c} & Open; Lean UB ($-1$ vs base) \\
+$(14,21)$ & 131 & \textbf{136} & 143 & \textbf{141} & 5 & \code{37d0faec52ba} & Open; Lean UB ($-2$ vs base) \\
+$(14,22)$ & 139 & \textbf{142} & 147 & \textbf{146} & 4 & \code{933499388b9b} & \textbf{Ties ext.\ UB $146$}~\cite{Amaro2026} \\
+$(14,23)$ & 141 & \textbf{146} & 153 & \textbf{151} & 5 & \code{aafcaff1f9e3} & \textbf{World Record UB $151$} ($-1$ vs~\cite{Amaro2026}) \\
+$(15,19)$ & 134 & \textbf{136} & 139 & 139 & 3 & \code{e33718ef4797} & Open;~\cite{Choi2026} prop.\ $\le 137$ \\
+$(15,20)$ & 138 & \textbf{139} & 146 & \textbf{144} & 5 & \code{88f1a9838c3d} & Open; Lean UB ($-2$ vs base) \\
+$(15,21)$ & 140 & \textbf{144} & 153 & \textbf{149} & 5 & \code{fba31766107e} & \textbf{World Record UB $149$} ($-1$ vs~\cite{Amaro2026}) \\
+$(15,22)$ & 143 & \textbf{150} & 157 & \textbf{155} & 5 & \code{740c71139baa} & \textbf{World Record UB $155$} ($-1$ vs~\cite{Amaro2026}) \\
+$(15,23)$ & 149 & \textbf{156} & 163 & \textbf{160} & 4 & \code{c568c75e6734} & \textbf{World Record UB $160$} ($-1$ vs~\cite{Amaro2026}) \\
+$(16,17)$ & 132 & \textbf{132} & 133 & 133 & 1 & \code{8d2ecd9d2ed0} & Closed $=132$~\cite{Wei2026,Davies2026,Choi2026} \\
+$(16,18)$ & 136 & \textbf{137} & 140 & 140 & 3 & \code{814ef318355c} & Closed $=137$~\cite{Wei2026,Davies2026,Choi2026} \\
+$(16,19)$ & 138 & \textbf{142} & 147 & \textbf{146} & 4 & \code{e51c96dd444e} & Open; Lean UB ($-1$ vs base) \\
+$(16,20)$ & 146 & \textbf{147} & 155 & \textbf{152} & 5 & \code{16b528140bd5} & Open; Lean UB ($-3$ vs base) \\
+$(16,21)$ & 148 & \textbf{152} & 162 & \textbf{157} & 5 & \code{be9edf61fd8d} & \textbf{Ties ext.\ UB $157$}~\cite{Wei2026} ($-2$ vs~\cite{Amaro2026}) \\
+$(16,22)$ & 150 & \textbf{158} & 167 & \textbf{163} & 5 & \code{43615aa3ccaa} & \textbf{World Record UB $163$} ($-1$ vs~\cite{Wei2026}) \\
+$(16,23)$ & 158 & \textbf{163} & 173 & \textbf{168} & 5 & \code{038848b9c36f} & \textbf{World Record UB $168$} ($-3$ vs~\cite{Wei2026,Amaro2026}) \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+% ============================================================================
+\section{Upper-Bound Hierarchy and Exact $\Znum{a}{b}{2}{3}$ Layer}
+\label{sec:upper}
+% ============================================================================
+
+Our upper-bound framework is structured in four modular layers inside \code{lean/}:
+(i)~core finite-matrix definitions (\code{ZarankiewiczCore.lean}),
+(ii)~general extremal graph inequalities across $K_{2,2}$, $K_{2,3}$, and $K_{3,3}$ (\code{ZarankiewiczUpper.lean}),
+(iii)~exact $\Znum{a}{b}{2}{3}$ structural proofs and kernel-sound exact refutations (\code{ZarankiewiczZ23Exact.lean}, \code{ZarankiewiczZ23Cert.lean}, and \code{Z23Certs/}), and
+(iv)~the minimal $436$-lemma derivation DAG (\code{ZarankiewiczUpperCerts.lean}).
+
+\subsection{Three-Level Extremal Hierarchy ($K_{2,2} \to K_{2,3} \to K_{3,3}$)}
+
+We model an $m \times n$ binary matrix as \code{BinMatrix m n := Fin m -> Fin n -> Bool}, with edge count \code{countOnes A} defined via right-recursive summation \code{sumFin} over \code{Fin m} and \code{Fin n}.
+Forbidden-subgraph predicates \code{HasK22}, \code{HasK23}, and \code{HasK33} assert the existence of strictly increasing row and column indices with all-true entries, and the three upper-bound predicates are
+\[
+  \code{Z22UB m n U}, \qquad \code{Z23UB m n U}, \qquad \code{ZarankiewiczUpperBound m n U},
+\]
+stating that every $K_{2,2}$-free (resp.\ $K_{2,3}$-free, $K_{3,3}$-free) $m \times n$ binary matrix $A$ satisfies $\code{countOnes A} \le U$.
+
+To manipulate induced submatrices without Mathlib, \code{ZarankiewiczUpper.lean} constructs an order-preserving embedding \code{embedP p : Fin (countP p) -> Fin n} for any Boolean predicate $p : \code{Fin n} \to \code{Bool}$, together with strict monotonicity (\code{embedP\_strictMono}) and exact sum-preservation (\code{sumFin\_embedP}).
+For any $K_{3,3}$-free matrix $A$ and row $r_0 \in \code{Fin m}$, splitting along $r_0$ partitions the remaining $(m-1)$ rows into the $K_{2,3}$-free neighborhood submatrix of width $d = \mathrm{rdeg}(r_0)$ and the $K_{3,3}$-free non-neighborhood submatrix of width $n - d$ (\code{countOnes\_split\_row}, \code{isK23Free\_row\_neighborhood}).
+Analogously, splitting a $K_{2,3}$-free matrix along column $c_0$ yields a $K_{2,2}$-free neighborhood of height $\mathrm{cdeg}(c_0)$ (\code{isK22Free\_col\_neighborhood}).
+
+Upon this foundation, \code{ZarankiewiczUpper.lean} formalizes five inference families:
+\begin{enumerate}
+  \item \textbf{K\H{o}v\'{a}ri--S\'{o}s--Tur\'{a}n double counting with integer Jensen convexity:}
+    Pure-$\mathbb{N}$ supporting-line inequalities \code{quad\_jensen\_point} and \code{cubic\_jensen\_point} (exact at consecutive integers $x \in \{q, q+1\}$) yield \code{kst\_k22\_rows}, \code{kst\_k23\_rows}, \code{kst\_k23\_cols}, and \code{kst\_k33\_rows}.
+  \item \textbf{Minimum-degree deletion:} Deleting a row (or column) of minimum degree gives $\Znum{m}{n}{s}{t} \le U$ whenever $(U+1) - \lfloor (U+1)/m \rfloor > \Znum{m-1}{n}{s}{t}$.
+  \item \textbf{Culik--Guy--Roman neighborhood splits:} Choosing a row or column of at least average degree yields \code{z22UB\_of\_split\_row} and \code{z23UB\_of\_split\_col}.
+  \item \textbf{Degree-filtered Roman double-sum inequalities:}
+    Summing the neighborhood bound over all rows (or columns) gives $\sum_{c} \mathrm{cdeg}(c)(\mathrm{cdeg}(c)-1) \le \sum_{r} f_{23}(\mathrm{rdeg}(r))$, where $f_{23}(d)$ upper-bounds $\Znum{m-1}{d}{2}{3}$.
+    In a hypothetical counterexample with $E \ge U+1$ ones, row deletion enforces $\mathrm{rdeg}(r) \ge (U+1) - U_{\mathrm{del}}$ for every row $r$, restricting the affine supporting line $\mathrm{den}\cdot f_{23}(d) \le \mathrm{num}\cdot d + \beta$ to feasible degrees (\code{z23UB\_of\_roman\_col\_filtered}, \code{z33UB\_of\_roman\_row\_filtered}).
+  \item \textbf{Two-sided split-filtered Roman inequality (\code{z33UB\_of\_roman\_row\_split\_filtered}):}
+    Crucially, any row $r$ of degree $d$ in a $K_{3,3}$-free matrix with $E \ge U+1$ ones must simultaneously satisfy both the lower deletion filter and the upper Culik--Guy--Roman split filter:
+    \begin{equation}
+      \label{eq:two-sided}
+      U + 1 \le U_{\mathrm{del}} + d
+      \qquad\text{and}\qquad
+      U + 1 \le d + f_{23}(d) + f_{33}(n - d),
+    \end{equation}
+    where $f_{23}(d) \ge \Znum{m-1}{d}{2}{3}$ and $f_{33}(k) \ge \Znum{m-1}{k}{3}{3}$.
+    Whenever an integer affine line $\mathrm{den}\cdot f_{23}(d) \le \mathrm{num}\cdot d + \beta$ holds for all $d \in \{0,\dots,n\}$ satisfying~\eqref{eq:two-sided} with slope $\mathrm{num} \le 2q\,\mathrm{den}$ and
+    \[
+      \mathrm{num}\cdot(U+1) + m\beta + \mathrm{den}\cdot n q(q+1) < \mathrm{den}\cdot 2q(U+1),
+    \]
+    we conclude $\Znum{m}{n}{3}{3} \le U$.
+    Ruling out high row degrees via the second inequality in~\eqref{eq:two-sided} significantly steepens the admissible supporting line on the remaining narrow degree window (typically $d \in \{9, 10, 11\}$ on $m \in \{14,15,16\}$), directly unlocking tighter upper bounds without invoking an external LP solver.
+\end{enumerate}
+
+\subsection{Pure Combinatorial Proofs for $\Znum{12}{12}{2}{3} \le 60$ and $\Znum{13}{12}{2}{3} \le 64$}
+
+The two-sided Roman inequality~\eqref{eq:two-sided} is acutely sensitive to the exact values of $\Znum{m-1}{d}{2}{3}$ for $10 \le d \le 13$.
+In \code{ZarankiewiczZ23Exact.lean} ($859$ lines, zero search), we prove two key bounds purely combinatorially:
+
+\begin{theorem}[\code{z23UB\_12\_12\_60} and \code{z23UB\_13\_12\_64}]
+\label{thm:z23-exact}
+$\Znum{12}{12}{2}{3} \le 60$ and $\Znum{13}{12}{2}{3} \le 64$.
+\end{theorem}
+
+\begin{proof}[Proof sketch]
+Suppose $A$ is an $a \times 12$ $K_{2,3}$-free binary matrix with minimum row degree $\ge 5$ (enforced by row deletion from $\Znum{11}{12}{2}{3} \le 56$ and $\Znum{12}{12}{2}{3} \le 60$) and maximum column degree $\le 6$ (since any column of degree $\ge 7$ would induce a $7 \times 11$ $K_{2,2}$-free neighborhood with at least $7 \cdot 4 = 28$ ones, contradicting $\Znum{7}{11}{2}{2} \le 27$, formalized as \code{Z22UB 7 11 27} via \code{cdeg\_lt\_of\_min\_rdeg}).
+At $E \ge 61$ (for $a=12$) or $E \ge 65$ (for $a=13$), averaging produces a column $c_0$ of degree exactly $6$.
+Its $6$-row neighborhood on the remaining $11$ columns is a $6 \times 11$ $K_{2,2}$-free matrix with at least $6 \cdot 4 = 24$ ones, matching the extremal bound $\Znum{6}{11}{2}{2} = 24$ (corresponding to the unique packing number $D(11, 4, 2) = 6$).
+Lemma \code{k23\_col6\_grid\_exists} proves that this forces two special columns $p_1, p_2 \ne c_0$ of degree $3$ inside the $6$-row neighborhood and partitions the remaining $9$ columns $G$ into two orthogonal $3$-part decompositions (a $3 \times 3$ grid).
+Counting incidences of every row outside $N(c_0)$ against $\{p_1, p_2\} \cup G$ via Inclusion--Exclusion and Pigeonhole (\code{k23\_col6\_count\_bound}) bounds the number of such rows to at most $6$, yielding $a \le 12$ unconditionally (refuting $a=13$ at $E \ge 65$) and $a \le 11$ whenever any row has degree $\ge 6$ (refuting $a=12$ at $E \ge 61$).
+\end{proof}
+
+\subsection{Arbitrary-Width Kernel-Sound Exact Refutation Engine (\code{ZarankiewiczZ23Cert.lean})}
+
+Six additional sensitive $\Znum{a}{b}{2}{3}$ cells resist purely short hand proofs yet admit compact branch-and-bound refutations.
+Rather than trusting an external solver or Lean's unverified \code{native\_decide} compiler, we formalize an exact refutation checker \code{checkZ23} and prove its complete soundness directly in \code{ZarankiewiczZ23Cert.lean} ($3{,}371$ lines, zero \code{sorry}):
+
+\begin{theorem}[\code{z23UB\_of\_checkZ23}]
+\label{thm:checkz23}
+Let $a, b, U, d_{\min}, c_{\min}, w_{\max}, s \in \mathbb{N}$ with $d_{\min} \ge 3$, $d_{\min} \le U + 1$, $c_{\min} \le U + 1$, and assume:
+\begin{enumerate}
+  \item row-deletion bound $\Znum{a-1}{b}{2}{3} \le U + 1 - d_{\min}$;
+  \item either $c_{\min} = 0$ or column-deletion bound $\Znum{a}{b-1}{2}{3} \le U + 1 - c_{\min}$;
+  \item either $b \le w_{\max}$ or $(c_{\min}-1)(w_{\max}+1) > 2(a-1)$ (bounding maximum row degree); and
+  \item $\code{checkZ23}\; a\; b\; (U+1)\; d_{\min}\; c_{\min}\; w_{\max}\; s = \code{true}$.
+\end{enumerate}
+Then $\Znum{a}{b}{2}{3} \le U$.
+\end{theorem}
+
+The checker \code{checkZ23} combines four formally verified techniques:
+\begin{itemize}
+  \item \textbf{Algebraic arbitrary-width compatibility (\code{pop2Ok}):} Two row bitmasks $x, y < 2^b$ share at most two columns iff Brian Kernighan's double bit-clear $z = (x \mathbin{\&} y)$, $z_1 = z \mathbin{\&} (z-1)$, $z_1 \mathbin{\&} (z_1 - 1) = 0$ holds. We prove \code{pop2Ok\_iff\_countBitsBelow} algebraically for \emph{arbitrary} $b \in \mathbb{N}$ without lookup tables.
+  \item \textbf{Contiguous-interval canonical symmetry breaking (\code{genCanon}, \code{symRefute}):} For the first $s$ rows, column symmetry classes are maintained as contiguous bit intervals $(lo, len)$, and each new row selects the top $k$ bits of each class, refining the partition while preserving exactness up to column permutation.
+  \item \textbf{Cubic-Jensen pruning (\code{minT6}):} At every search node, the sum of $\mathrm{rdeg}(r)(\mathrm{rdeg}(r)-1)(\mathrm{rdeg}(r)-2)$ over placed rows plus the integer cubic-Jensen lower bound \code{minT6} over remaining rows must not exceed $b(b-1)(b-2)$ (by \code{kst\_k23\_rows}).
+  \item \textbf{Column-degree deficit pruning (\code{colPrune}, \code{poolRefute}):} Whenever $c_{\min} > 0$, each column $c$ with current degree $d_c < c_{\min}$ requires at least $c_{\min} - d_c$ additional ones from the remaining candidate pool, and the total deficit across all columns cannot exceed the remaining edge budget.
+\end{itemize}
+
+Instantiating Theorem~\ref{thm:checkz23} with \code{rfl} (pure kernel reduction, no \code{native\_decide}) certifies the six bounds in Table~\ref{tab:z23certs}.
+Sensitivity testing with our C++20 exact solver (\code{src/z23\_exact\_solver.cpp}) produced explicit $K_{2,3}$-free lower-bound witnesses on every other sensitive $\Znum{a}{b}{2}{3}$ cell, confirming that these eight theorems extract $100\%$ of the available $\Znum{a}{b}{2}{3}$-layer Roman and split gains on the $22$-cell frontier.
+
+\begin{table}[htbp]
+\centering
+\caption{The eight exact $\Znum{a}{b}{2}{3}$ upper bounds formalized in Lean~4.36.0 (\code{ZarankiewiczZ23Exact.lean} and \code{Z23Certs/}), unlocking $-13$ additional frontier edges in \code{ZarankiewiczUpperCerts.lean}.}
+\label{tab:z23certs}
+\small
+\begin{tabular}{@{}lcccl@{}}
+\toprule
+Theorem & Bound & Method & Parameters $(d_{\min}, c_{\min}, w_{\max}, s)$ & Lean Module \\
+\midrule
+\code{z23UB\_12\_12\_60} & $\Znum{12}{12}{2}{3} \le 60$ & Pure combinatorial & $D(11,4,2)=6$ $3\times 3$ grid & \code{ZarankiewiczZ23Exact} \\
+\code{z23UB\_13\_12\_64} & $\Znum{13}{12}{2}{3} \le 64$ & Pure combinatorial & $D(11,4,2)=6$ $3\times 3$ grid & \code{ZarankiewiczZ23Exact} \\
+\code{z23\_9\_12\_le\_46} & $\Znum{9}{12}{2}{3} \le 46$ & Kernel \code{rfl} refut. & $(5, 0, 12, 4)$ & \code{Z23Certs.Cert\_9\_12} \\
+\code{z23\_12\_10\_le\_53} & $\Znum{12}{10}{2}{3} \le 53$ & Kernel \code{rfl} refut. & $(4, 0, 10, 4)$ & \code{Z23Certs.Cert\_12\_10} \\
+\code{z23\_13\_10\_le\_56} & $\Znum{13}{10}{2}{3} \le 56$ & Kernel \code{rfl} refut. & $(4, 0, 10, 4)$ & \code{Z23Certs.Cert\_13\_10} \\
+\code{z23\_15\_11\_le\_68} & $\Znum{15}{11}{2}{3} \le 68$ & Kernel \code{rfl} refut. & $(4, 0, 11, 4)$ & \code{Z23Certs.Cert\_15\_11} \\
+\code{z23\_13\_13\_le\_68} & $\Znum{13}{13}{2}{3} \le 68$ & Kernel \code{rfl} refut. & $(5, 5, 6, 4)$ & \code{Z23Certs.Cert\_13\_13} \\
+\code{z23\_14\_13\_le\_72} & $\Znum{14}{13}{2}{3} \le 72$ & Kernel \code{rfl} refut. & $(5, 5, 6, 4)$ & \code{Z23Certs.Cert\_14\_13} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{The Minimal 436-Lemma Derivation DAG}
+
+The generator \code{scripts/generate\_upper\_lean.py} computes the transitive closure of all five inference rules over $K_{2,2}$, $K_{2,3}$, and $K_{3,3}$ together with the eight exact $\Znum{a}{b}{2}{3}$ theorems, extracts a minimal dependency subgraph reaching the $14$ frontier targets, and emits \code{lean/ZarankiewiczUpperCerts.lean} ($2{,}916$ lines).
+The resulting proof DAG contains exactly $436$ lemmas: $46$ for $K_{2,2}$, $212$ for $K_{2,3}$, and $178$ for $K_{3,3}$.
+Every arithmetic side condition in the DAG is discharged directly by \code{by decide} or \code{forall\_le\_of\_checkAllBelow ... rfl} inside the Lean~4 kernel.
+
+% ============================================================================
+\section{Constructive Lower-Bound Formalization and Search Methodology}
+\label{sec:lb}
+% ============================================================================
+
+Although all $22$ lower bounds in Table~\ref{tab:frontier} match previously published 2025--2026 values~\cite{Collins2016,Borsik2025,Afrasyab2026,Norris2026,Amaro2026,Fedorenko2026}, our repository independently discovers and formally certifies explicit $K_{3,3}$-free witness matrices for every cell.
+
+\subsection{Independent Bit-Parallel C++20 Search Pipeline}
+
+Our discovery suite (\code{src/}, $14$ C++20 files) combines algebraic symmetry reduction with manifold-preserving local search:
+\begin{enumerate}
+  \item \textbf{Finite-group orbit reduction (\code{orbit\_search.cpp}, \code{group\_orbit\_search.cpp}):}
+    Restricting adjacency matrices to unions of orbits under mixed-orbit cyclic groups $\mathbb{Z}_k$, Abelian products $\mathbb{Z}_a \times \mathbb{Z}_b$, and dihedral groups $D_3,\dots,D_8$ collapses the search space by an order of magnitude.
+    For instance, this independently recovers a $26$-variable $\mathbb{Z}_{12}$-mixed / $\mathbb{Z}_4$-symmetric $16 \times 17$ witness with $132$ ones, a $44$-variable $\mathbb{Z}_8$-mixed $14 \times 22$ witness with $142$ ones, and $D_3$-symmetric witnesses realizing $(13,19) \ge 120$ and $(14,20) \ge 131$.
+  \item \textbf{Dynamic triple-weighting breakout local search and parallel tempering (\code{zarankiewicz\_search\_v4.cpp}--\code{v7.cpp}):}
+    Each candidate matrix is maintained as $m$ bitmasks with L1-cached row-triple intersection counts.
+    Version \code{v7} combines a non-starving two-tier elite pool, exact $2$-out/$2$-in repair from $\mathrm{viol}=1$ states, ruin-and-recreate perturbations, exact-Hamiltonian parallel tempering, and deep ejection-chain BFS.
+  \item \textbf{Exact $k$-column and alternating row/column repacking LNS (\code{col\_repack\_lns.cpp}, \code{alt\_repack\_lns.cpp}):}
+    Operating strictly on the feasible $\mathrm{viol}=0$ manifold, this large-neighborhood search strips $k$ columns (or alternating rows and columns) and solves the resulting maximum-weight independent packing subproblem exactly.
+\end{enumerate}
+
+\subsection{Constructive Kernel Certification in Lean 4}
+
+To certify a witness $A$ with $k$ ones in Lean~4 without \code{native\_decide}, \code{ZarankiewiczCore.lean} represents $A$ as a list of $m$ natural-number row bitmasks \code{rows : List Nat}, maps it to \code{matrixOfMasks m n rows : BinMatrix m n}, and provides two computable functions:
+\code{countOnesPrefix n rows m} (summing set bits below $n$) and \code{checkAllMasks n rows} (verifying $\code{countBitsBelow (a \&\&\& b \&\&\& c) n} \le 2$ for every ordered triple of rows $a, b, c$).
+The master theorem \code{zarankiewicz\_lower\_bound\_of\_masks} proves that
+\[
+  \code{rows.length = m} \;\wedge\; \code{countOnesPrefix n rows m = k} \;\wedge\; \code{checkAllMasks n rows = true}
+  \;\Longrightarrow\; \code{ZarankiewiczLowerBound m n k}.
+\]
+Each of the $22$ modules \code{lean/Witnesses/Z\_m\_n.lean} then proves its lower bound in a single line via \code{zarankiewicz\_lower\_bound\_of\_masks masks\_m\_n rfl rfl rfl}, using exclusively the constructive axioms \code{[propext, Quot.sound]}.
+
+% ============================================================================
+\section{Lean 4.36.0 Kernel Architecture and Triple-Pillar Verification}
+\label{sec:verification}
+% ============================================================================
+
+The Lean~4 formalization targets \code{leanprover/lean4:v4.36.0} with \code{lakefile.toml} declaring $8$ libraries comprising $34$ compiled modules (plus $2$ standalone browser-ready demo files \code{VerifyOnlineDemo.lean} and \code{VerifyZ15\_22\_Minimal.lean}, totaling $36$ \code{.lean} files and $11{,}255$ lines of pure Lean~4 \code{Init} code with zero external packages).
+
+\subsection{Axiom Discipline and Zero-Trust-Gap Auditing}
+
+The audit module \code{lean/ZarankiewiczFrontier.lean} imports all $22$ witness certificates and all $14$ upper-bound certificates and executes $52$ \code{\#print axioms} queries directly against the Lean~4 kernel:
+\begin{itemize}
+  \item All $22$ lower-bound theorems (\code{Zarankiewicz.Witnesses.*}) depend strictly on \code{[propext, Quot.sound]}.
+  \item All $14$ upper-bound theorems (\code{Zarankiewicz.UpperCerts.*}) and $16$ general extremal theorems depend strictly on \code{[propext, Classical.choice, Quot.sound]}.
+  \item Zero occurrences of \code{sorryAx}, \code{Lean.ofReduceBool} (which \code{native\_decide} introduces), or \code{Lean.trustCompiler} appear anywhere in the project.
+\end{itemize}
+
+\subsection{Triple-Pillar Independent Verification Protocol}
+
+To guard against specification errors or build-environment artifacts, the repository enforces three independent verification pillars (automated in \code{verify\_external.sh}, \code{scripts/full\_audit.py}, and GitHub Actions \code{.github/workflows/verify.yml}):
+\begin{enumerate}
+  \item \textbf{Pillar 1 (C++20 6-loop brute-force verifier):} \code{src/verify\_bruteforce.cpp} (compiled with \code{-std=c++20 -O3 -Wall -Wextra -Werror}) exhaustively checks all $\binom{m}{3}\binom{n}{3}$ $3 \times 3$ submatrices and recounts ones on all $22$ witness files.
+  \item \textbf{Pillar 2 (Python stdlib dual verifier + SHA-256 manifest):} \code{scripts/verify\_witness.py} independently checks both row-triple and column-triple bitmasks on every witness, while \code{witnesses/SHA256SUMS.txt} pins the exact SHA-256 digest of all $22$ witness files and cross-checks them against \code{frontier\_results.json} and \code{README.md}.
+  \item \textbf{Pillar 3 (Lean 4.36.0 kernel + standalone \code{leanchecker}):} \code{lake build} compiles all $34$ modules with zero warnings, \code{lake env leanchecker ZarankiewiczFrontier} independently replays every compiled proof term from \code{.olean} files, and the \code{\#print axioms} audit rejects any forbidden axiom.
+\end{enumerate}
+
+% ============================================================================
+\section{Concluding Remarks and Open Gaps}
+\label{sec:conclusion}
+% ============================================================================
+
+Combining the November~30, 2026 literature closures with our self-contained Lean~4.36.0 upper bounds leaves $15$ open cells in the $22$-cell frontier $12 \le m \le 16$, $17 \le n \le 23$, every one with a self-contained gap $\mathrm{UB}_{\text{Lean}} - \mathrm{LB}_{\text{Lean}} \le 5$.
+Our six world-record upper bounds---especially $\Znum{16}{23}{3}{3} \le 168$ ($-3$ vs.\ prior LP/propagated bounds and $-7$ vs.~\cite{DGH2026}) and $\Znum{14}{23}{3}{3} \le 151$, $\Znum{15}{21}{3}{3} \le 149$, $\Znum{15}{22}{3}{3} \le 155$, $\Znum{15}{23}{3}{3} \le 160$, $\Znum{16}{22}{3}{3} \le 163$---demonstrate that machine-checked combinatorial proof engines combining exact lower-level refutations ($\Znum{a}{b}{2}{3}$) with two-sided split-filtered Roman inequalities can surpass unverified linear-programming relaxations while remaining $100\%$ kernel-certified.
+
+\begin{remark}[Transparent bibliographic note on Padhi~\cite{Padhi2026}]
+During our November~30, 2026 literature audit, the SSRN working paper of Padhi~\cite{Padhi2026} (\code{SSRN 6960039}), whose abstract reports $44$ exact values for $m \le 14$ and $31$ lower bounds, was inaccessible in full-text PDF form due to automated access restrictions.
+Before final archival submission, the cell $(14, 23)$ (where we establish $\Znum{14}{23}{3}{3} \le 151$) should be cross-checked directly against Padhi's full PDF.
+\end{remark}
+
+A natural next step is to extend our \code{checkZ23} kernel-refutation architecture (or formally verified DRAT/LRAT proof checking) to $K_{3,3}$-free matrices, enabling fully self-contained Lean~4 proofs of the exact closures $\Znum{14}{19}{3}{3} = 128$, $\Znum{16}{17}{3}{3} = 132$, and $\Znum{16}{18}{3}{3} = 137$.
+
+\section*{Acknowledgments and AI-Assisted Research Disclosure}
+This work was conducted by Carlos David Montilva Guillen (Sideral Audio) in collaboration with the AI research assistant \textbf{Gemini~4~Neon}, which assisted in heuristic search design, C++20/Python tooling, Lean~4.36.0 proof engineering, literature auditing, and manuscript preparation.
+In accordance with arXiv and peer-reviewed journal authorship policies, the human author accepts full responsibility for the mathematical correctness and integrity of the work; crucially, every theorem reported here is independently checked by the trusted Lean~4.36.0 kernel (zero \code{sorry}, zero \code{native\_decide}) and by independent C++20 and Python verifiers.
+
+\section*{Data and Code Availability}
+The complete Lean~4.36.0 formalization, C++20 search and verification sources, Python audit scripts, orbit seeds, and SHA-256-verified witness matrices are publicly archived at \url{https://github.com/carlosmtravis182-sketch/zarankiewicz-extremal-lean4} (a permanent Zenodo DOI will be linked to release \code{v1.0.0} upon archival).
+Source code and Lean proofs are released under the MIT License; witness matrices and datasets are released under CC-BY-4.0.
+
+\bibliographystyle{plain}
+\bibliography{references}
+
+\end{document}

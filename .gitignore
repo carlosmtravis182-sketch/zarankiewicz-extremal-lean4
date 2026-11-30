@@ -1,0 +1,32 @@
+# Local Lean toolchain & build artifacts (never commit binaries to GitHub)
+.lean4/
+.lake/
+*.olean
+*.ilean
+*.c
+*.o
+*.trace
+*.hash
+.DS_Store
+Copia de lean/
+lean/live_lean_url.txt
+
+# Compiled C++ binaries (rebuilt cleanly from src/*.cpp)
+/verify_bruteforce
+/zarankiewicz_search
+/zarankiewicz_search_v2
+/zarankiewicz_search_v3
+/zarankiewicz_search_v4
+/zarankiewicz_search_v5
+/zarankiewicz_search_v6
+/zarankiewicz_search_v7
+/orbit_search
+/group_orbit_search
+/col_repack_lns
+/alt_repack_lns
+/z23_exact_solver
+/z33_exact_probe
+/lean4.zip
+
+__pycache__/
+*.pyc

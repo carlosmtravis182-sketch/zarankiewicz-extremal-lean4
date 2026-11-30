@@ -1,0 +1,30 @@
+cff-version: 1.2.0
+message: "If you use this Lean 4 formalization, upper-bound proof engine, or witness dataset in your research, please cite it using the metadata below."
+title: "Self-Contained Lean 4 Kernel-Certified Upper and Lower Bounds for Zarankiewicz Numbers z(m, n; 3, 3)"
+type: software
+version: "1.0.0"
+date-released: "2026-11-30"
+license: "MIT"
+abstract: >-
+  A zero-Mathlib, pure Lean 4.36.0 formalization of extremal graph theory upper and lower
+  bounds for the 22-cell Zarankiewicz frontier z(m, n; 3, 3) (12 <= m <= 16, 17 <= n <= 23).
+  Includes 6 world-record upper bounds as of November 30, 2026, 14 self-contained kernel-verified
+  upper bounds (via a 436-lemma derivation DAG and 8 exact z(a, b; 2, 3) theorems), and
+  22 constructive lower-bound witness certificates verified strictly under [propext, Quot.sound]
+  with zero sorry, zero native_decide, and zero compiler warnings.
+keywords:
+  - Zarankiewicz problem
+  - extremal graph theory
+  - K_{3,3}-free bipartite graphs
+  - Lean 4
+  - formal verification
+  - combinatorics
+authors:
+  - family-names: "Montilva Guillen"
+    given-names: "Carlos David"
+    orcid: "https://orcid.org/0009-0005-1917-1306"
+    affiliation: "Sideral Audio"
+  - name: "Gemini 4 Neon"
+    affiliation: "AI Research Assistant"
+repository-code: "https://github.com/carlosmtravis182-sketch/zarankiewicz-extremal-lean4"
+url: "https://github.com/carlosmtravis182-sketch/zarankiewicz-extremal-lean4"
