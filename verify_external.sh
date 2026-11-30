@@ -56,7 +56,7 @@ if ! command -v lake >/dev/null 2>&1; then
 fi
 
 lean --version
-lake build -j 2
+lake build
 lake env leanchecker ZarankiewiczFrontier
 
 echo ""

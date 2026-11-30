@@ -22,7 +22,7 @@ jobs:
         run: lean --version
 
       - name: Build and kernel-verify all 34 Lean 4 modules with Lake
-        run: lake build -j 2
+        run: lake build
 
       - name: Replay all compiled proofs with independent leanchecker
         run: lake env leanchecker ZarankiewiczFrontier
